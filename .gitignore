@@ -1,8 +1,0 @@
-node_modules/
-test-results/
-playwright-report/
-build1.json
-build2.json
-flaky_report.md
-.env
-.DS_Store

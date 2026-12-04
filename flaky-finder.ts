@@ -15,6 +15,7 @@ import * as readline from 'readline';
 
 const AUTO = process.argv.includes('--auto');
 const extraArgs: string[] = (process.env.PW_ARGS ?? '').split(' ').filter(Boolean); // e.g. PW_ARGS="tests/pages.spec.ts"
+if (process.env.PW_GREP) extraArgs.push('--grep', process.env.PW_GREP); // e.g. PW_GREP='\[Seqrite\]' = run only one website
 const GROQ_MODEL = 'llama-3.3-70b-versatile'; // if outdated, pick a current one at console.groq.com
 
 type Result = { status: string; error: string };
