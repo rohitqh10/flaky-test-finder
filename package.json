@@ -1,0 +1,17 @@
+{
+  "name": "flaky-test-finder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Runs Playwright tests twice, finds flaky tests, and quarantines them",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "playwright test",
+    "finder": "node --no-warnings flaky-finder.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "latest",
+    "@types/node": "latest",
+    "typescript": "latest"
+  }
+}
