@@ -1,0 +1,152 @@
+name: CI/CD - Build, Test & Report
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '30 3 * * *'        # every day 03:30 UTC (= 09:00 IST). Run on schedule = FULL tests
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'smoke = page checks only | full = pages + checkout + renew'
+        type: choice
+        options: [smoke, full]
+        default: smoke
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ------------------------------------------------------------------ 1. BUILD
+  build:
+    name: 1. Build and type-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Type-check (TypeScript)
+        run: npm run typecheck
+      - name: Build (compile flaky-finder)
+        run: npm run build
+      - name: Build summary
+        run: |
+          echo "### Build passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Node $(node -v), TypeScript $(npx tsc -v)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Type-check OK, flaky-finder.js compiled" >> "$GITHUB_STEP_SUMMARY"
+
+  # ------------------------------------------------------------------- 2. TEST
+  test:
+    name: 2. Test (flaky test finder)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Choose test scope
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_SCOPE: ${{ inputs.scope }}
+        run: |
+          # schedule or manual "full" = every test (includes checkout + renew, which create pending orders)
+          # push / pull request / manual "smoke" = page checks only
+          if [ "$EVENT" = "schedule" ] || [ "$INPUT_SCOPE" = "full" ]; then
+            echo "args=" >> "$GITHUB_OUTPUT"
+            echo "name=FULL (pages + checkout + renew)" >> "$GITHUB_OUTPUT"
+          else
+            echo "args=tests/pages.spec.ts" >> "$GITHUB_OUTPUT"
+            echo "name=SMOKE (page checks only)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run flaky test finder (2 builds, compare, quarantine)
+        env:
+          PW_ARGS: ${{ steps.scope.outputs.args }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          RENEW_KEY: ${{ secrets.RENEW_KEY }}
+        run: node --no-warnings flaky-finder.js --auto
+
+      - name: Show results on the run summary page
+        if: always()
+        run: |
+          echo "## Test results - ${{ steps.scope.outputs.name }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f flaky_report.md ]; then
+            cat flaky_report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No report was produced (tests could not start). See the step log above." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f quarantine.json ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "**Quarantined this run:** $(tr -d '\n ' < quarantine.json)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Playwright HTML report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload flaky report and raw results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: flaky-report
+          path: |
+            flaky_report.md
+            quarantine.json
+            build1.json
+            build2.json
+          retention-days: 14
+          if-no-files-found: warn
+
+  # ------------------------------------------------------------------ 3. DEPLOY
+  deploy-report:
+    name: 3. Deploy report (GitHub Pages)
+    needs: test
+    # runs only if you set the repository variable DEPLOY_PAGES=true, never on pull requests
+    if: ${{ always() && needs.test.result != 'skipped' && vars.DEPLOY_PAGES == 'true' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download Playwright report
+        uses: actions/download-artifact@v5
+        with:
+          name: playwright-report
+          path: site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
