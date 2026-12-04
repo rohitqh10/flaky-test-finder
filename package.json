@@ -1,0 +1,17 @@
+{
+  "name": "flaky-test-finder",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "finder": "node --no-warnings flaky-finder.js",
+    "finder:auto": "node --no-warnings flaky-finder.js --auto",
+    "test:smoke": "playwright test tests/pages.spec.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "latest",
+    "@types/node": "latest",
+    "typescript": "latest"
+  }
+}
