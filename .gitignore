@@ -1,0 +1,14 @@
+node_modules/
+playwright-report/
+playwright-report-build1/
+monitor-reports/
+test-results/
+reports/
+site/
+build1.json
+build2.json
+flaky_report.md
+audit.txt
+auth.json
+.env
+quarantine.json

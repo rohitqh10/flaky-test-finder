@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rohit QA Sentinel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#060f24;--bg2:#0a1938;--card:#0e2048;--line:#1d3466;--fg:#eaf0ff;--mut:#8da2cf;--acc:#ff6b1a;--cy:#22d3ee;--good:#2ee59d;--warn:#ffb020;--bad:#ff4d5e}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 500px at 85% -10%,#16327a55,transparent),radial-gradient(700px 400px at -10% 10%,#ff6b1a18,transparent),var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,sans-serif;min-height:100vh}
+h1,h2,h3,.num{font-family:Sora,Inter,system-ui,sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:20px 20px 60px}
+nav{display:flex;align-items:center;gap:14px;padding:6px 0 22px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font:800 20px Sora,sans-serif}
+.logo svg{width:38px;height:42px;flex:none;filter:drop-shadow(0 0 8px #ff6b1a66)}.logo small{display:block;font:500 11px Inter,sans-serif;color:var(--mut);letter-spacing:.14em;text-transform:uppercase;margin-top:2px}.logo div{line-height:1.05}
+.sp{flex:1}
+.live{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#0b1b3f;border-radius:99px;padding:6px 14px;font-size:13px;color:var(--mut)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 #2ee59d99;animation:pulse 2s infinite}
+.live.off .dot{background:var(--bad);animation:none}
+@keyframes pulse{70%{box-shadow:0 0 0 9px #2ee59d00}100%{box-shadow:0 0 0 0 #2ee59d00}}
+button:disabled{opacity:.6;cursor:wait}button{font:600 13px Inter,sans-serif;color:#fff;background:var(--acc);border:0;border-radius:99px;padding:8px 18px;cursor:pointer}
+button:hover{background:#ff8340}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.hero{display:grid;grid-template-columns:260px 1fr;gap:34px;align-items:center;background:linear-gradient(135deg,#0f2658,#0a1a3e);border:1px solid var(--line);border-radius:22px;padding:30px 34px}
+.ring{position:relative;width:230px;height:230px}
+.ring svg{transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .num{font-size:52px;font-weight:800;line-height:1}
+.ring small{color:var(--mut)}
+.hero h1{font-size:34px;line-height:1.15;margin:0 0 6px}
+.hero p{color:var(--mut);margin:0 0 20px;max-width:56ch}
+.stats{display:flex;gap:12px;flex-wrap:wrap}
+.stat{background:#07142f;border:1px solid var(--line);border-radius:14px;padding:12px 18px;min-width:105px}
+.stat b{display:block;font:800 26px Sora,sans-serif}.stat span{font-size:13px;color:var(--mut)}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.bar{display:flex;gap:12px;align-items:center;margin:28px 0 14px;flex-wrap:wrap}
+.chip{background:transparent;border:1px solid var(--line);color:var(--mut);padding:7px 16px}
+.chip.on{background:var(--cy);color:#02222a;border-color:var(--cy)}
+input{background:#0b1b3f;border:1px solid var(--line);border-radius:99px;padding:9px 16px;color:var(--fg);font:14px Inter;min-width:230px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.site{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;border-top:3px solid var(--good)}
+.site.warn{border-top-color:var(--warn)}.site.bad{border-top-color:var(--bad)}
+.site header{display:flex;align-items:center;gap:10px}
+.site h3{margin:0;font-size:17px;flex:1}
+.badge{font:600 12px Inter;padding:3px 10px;border-radius:99px;background:#2ee59d22;color:var(--good)}
+.warn .badge{background:#ffb02022;color:var(--warn)}.bad .badge{background:#ff4d5e22;color:var(--bad)}
+.seg{display:flex;height:8px;border-radius:9px;overflow:hidden;background:#0a1938;margin:14px 0 8px}
+.seg i{display:block}
+.meta{display:flex;gap:14px;font-size:13px;color:var(--mut);flex-wrap:wrap}
+details{margin-top:12px}summary{cursor:pointer;color:var(--cy);font-weight:600;font-size:13px}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut);font-weight:500}
+.v{font-weight:700}.PASSED{color:var(--good)}.FLAKY{color:var(--warn)}.BROKEN{color:var(--bad)}.SKIPPED{color:var(--mut)}
+.why{margin-top:10px;background:#07142f;border-left:3px solid var(--warn);padding:8px 12px;border-radius:8px;font-size:13px;color:var(--mut);white-space:pre-wrap}
+a{color:var(--cy)}
+.empty{padding:50px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:18px}
+footer{margin-top:34px;color:var(--mut);font-size:13px}
+@media(max-width:760px){.hero{grid-template-columns:1fr;justify-items:center;text-align:center}.stats{justify-content:center}.grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+</style></head><body><div class="wrap">
+<nav><div class="logo"><svg viewBox="0 0 48 54" role="img" aria-label="QA shield with bug icon"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6b1a"/><stop offset="1" stop-color="#ffa45c"/></linearGradient></defs><path d="M24 2 44 9v20c0 12-8 20-20 23C12 49 4 41 4 29V9z" fill="#0b1b3f" stroke="url(#lg)" stroke-width="2.5" stroke-linejoin="round"/><g fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round"><path d="M19 17c0-3 2-5 5-5s5 2 5 5"/><path d="M13 24h6M29 24h6M14 33l5-3M34 33l-5-3M14 17l4 3M34 17l-4 3"/></g><ellipse cx="24" cy="29" rx="6.5" ry="9" fill="url(#lg)"/><path d="M24 20v18" stroke="#0b1b3f" stroke-width="1.6"/><circle cx="36" cy="38" r="8" fill="#2ee59d" stroke="#0b1b3f" stroke-width="2"/><path d="m32 38 3 3 5-6" fill="none" stroke="#04281a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><div>Rohit QA Sentinel<small>Automated website QA</small></div></div><div class="sp"></div>
+<div class="live" id="live"><span class="dot"></span><span id="liveTxt">Connecting...</span></div><button id="refresh">Refresh now</button></nav>
+<section class="hero" id="hero"></section>
+<div class="bar" id="bar">
+<button class="chip on" data-f="all">All sites</button><button class="chip" data-f="bad">Broken</button><button class="chip" data-f="warn">Flaky</button><button class="chip" data-f="good">Healthy</button>
+<input id="q" type="search" placeholder="Search a website or test" aria-label="Search"></div>
+<div class="grid" id="grid"></div>
+<footer id="foot"></footer></div>
+<script>
+const POLL=30; let data=null,filter='all',left=POLL,lastStamp='',busy=false,msg='',msgUntil=0,lastCheck=0;
+const $=s=>document.querySelector(s), esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const state=s=>s.broken?'bad':s.flaky?'warn':'good';
+const label={bad:'Broken',warn:'Flaky',good:'Healthy'};
+const short=t=>t.replace(/^\[.+?\]\s*/,'').replace(/ loads$/,'');
+function hero(){
+ const T=['passed','flaky','broken','skipped','total'].reduce((o,k)=>(o[k]=data.sites.reduce((a,s)=>a+s[k],0),o),{});
+ const run=T.total-T.skipped, pct=run?Math.round(T.passed/run*100):0, R=100, C=2*Math.PI*R;
+ const st=!data.sites.length?'warn':T.broken?'bad':T.flaky?'warn':'good';
+ const col={bad:'var(--bad)',warn:'var(--warn)',good:'var(--good)'}[st];
+ const head={bad:`${T.broken} test${T.broken>1?'s are':' is'} failing`,warn:`${T.flaky} flaky test${T.flaky>1?'s':''} under watch`,good:'Every website is healthy'}[st];
+ $('#hero').innerHTML=`<div class="ring"><svg width="230" height="230" viewBox="0 0 230 230"><circle cx="115" cy="115" r="${R}" fill="none" stroke="#1d3466" stroke-width="14"/><circle cx="115" cy="115" r="${R}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct/100)}" style="transition:stroke-dashoffset 1s"/></svg><div class="c"><div class="num" style="color:${col}">${pct}%</div><small>pass rate</small></div></div>
+ <div><h1>${esc(head)}</h1><p>${data.sites.length} websites, ${T.total} page checks. Each test runs twice: passing once and failing once means flaky, failing twice means broken.</p>
+ <div class="stats"><div class="stat"><b>${T.total}</b><span>Tests</span></div><div class="stat"><b class="good">${T.passed}</b><span>Passed</span></div><div class="stat"><b class="warn">${T.flaky}</b><span>Flaky</span></div><div class="stat"><b class="bad">${T.broken}</b><span>Broken</span></div><div class="stat"><b>${T.skipped}</b><span>Skipped</span></div></div></div>`;
+}
+function grid(){
+ const q=$('#q').value.toLowerCase();
+ const list=data.sites.filter(s=>(filter==='all'||state(s)===filter)&&(!q||s.name.toLowerCase().includes(q)||s.rows.some(r=>r.test.toLowerCase().includes(q))));
+ $('#grid').innerHTML=list.length?list.map(s=>{const k=state(s),w=n=>s.total?n/s.total*100:0;
+  const bad=s.rows.filter(r=>r.verdict==='FLAKY'||r.verdict==='BROKEN');
+  const why=s.details.map(d=>`<div class="why"><b>${esc(d.title)}</b>\n${esc(d.body)}</div>`).join('');
+  return `<article class="site ${k}"><header><h3>${esc(s.name)}</h3><span class="badge">${label[k]}</span></header>
+  <div class="seg" role="img" aria-label="${s.passed} passed, ${s.flaky} flaky, ${s.broken} broken"><i style="width:${w(s.passed)}%;background:var(--good)"></i><i style="width:${w(s.flaky)}%;background:var(--warn)"></i><i style="width:${w(s.broken)}%;background:var(--bad)"></i></div>
+  <div class="meta"><span>${s.passed}/${s.total} passed</span><span class="warn">${s.flaky} flaky</span><span class="bad">${s.broken} broken</span>${s.report?`<a href="${esc(s.report)}">Playwright report</a>`:''}</div>
+  <details${bad.length?' open':''}><summary>${s.total} tests</summary><table><tr><th>Page</th><th>Build 1</th><th>Build 2</th><th>Result</th></tr>${s.rows.map(r=>`<tr><td>${esc(short(r.test))}</td><td>${esc(r.b1)}</td><td>${esc(r.b2)}</td><td class="v ${esc(r.verdict)}">${esc(r.verdict)}</td></tr>`).join('')}</table>${why}</details></article>`}).join('')
+  :'<div class="empty">No websites match. Clear the search or pick another filter.</div>';
+}
+function fmt(iso){return new Date(iso).toLocaleString(undefined,{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function ago(iso){const t=Math.max(0,Math.round((Date.now()-new Date(iso))/1000));if(t<60)return t+'s ago';if(t<3600)return Math.floor(t/60)+'m '+(t%60)+'s ago';if(t<86400)return Math.floor(t/3600)+'h '+Math.floor(t%3600/60)+'m ago';return Math.floor(t/86400)+'d ago'}
+function render(){hero();grid();
+ const at=data.generatedAt;
+ $('#foot').innerHTML=`${esc(data.repo||'')} on ${esc(data.ref||'')} ${esc((data.sha||'').slice(0,7))}${data.runNumber?` &middot; run #${esc(data.runNumber)}`:''} &middot; scope: ${esc(data.scope||'n/a')}<br>Last test run finished: <b>${at?esc(fmt(at)):esc(data.generated)+' UTC'}</b>${at?` (<span id="age">${ago(at)}</span>)`:''} &middot; your local time${data.runUrl?` &middot; <a href="${esc(data.runUrl)}">open run on GitHub</a>`:''}`}
+function say(t,ms){msg=t;msgUntil=Date.now()+(ms||3000);$('#liveTxt').textContent=t}
+async function load(manual){
+ if(busy)return;busy=true;const btn=$('#refresh');
+ if(manual===true){btn.disabled=true;btn.textContent='Refreshing...';say('Checking for new results...',15000)}
+ try{
+  const r=await fetch('data.json?t='+Date.now(),{cache:'no-store',headers:{'Cache-Control':'no-cache'}});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=await r.json();const key=d.generatedAt||d.generated;
+  const changed=lastStamp&&lastStamp!==key;
+  data=d;lastStamp=key;render();lastCheck=Date.now();left=POLL;
+  $('#live').classList.remove('off');
+  if(changed)say('New results just arrived',6000);else if(manual===true)say('Already up to date',3000);
+ }catch(e){
+  $('#live').classList.add('off');say('Offline, retrying...',5000);left=POLL;
+  if(!data)$('#grid').innerHTML='<div class="empty">No data.json found yet. Run the pipeline once to publish results.</div>';
+ }finally{busy=false;btn.disabled=false;btn.textContent='Refresh now'}
+}
+setInterval(()=>{
+ if(data&&data.generatedAt){const a=$('#age');if(a)a.textContent=ago(data.generatedAt)}
+ if(document.hidden)return;
+ if(!busy){left--;if(left<=0)load()}
+ if(Date.now()>msgUntil&&!busy&&!$('#live').classList.contains('off'))$('#liveTxt').textContent=`Live, next check in ${Math.max(left,0)}s`;
+},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+$('#refresh').addEventListener('click',()=>load(true));
+$('#q').oninput=()=>data&&grid();
+$('#bar').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));b.classList.add('on');filter=b.dataset.f;data&&grid()};
+load();
+</script></body></html>
