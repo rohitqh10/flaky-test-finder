@@ -239,8 +239,8 @@ jobs:
         run: node scripts/dashboard.js gate reports
 
   # =========================================================== 5. DEPLOY (optional)
-  deploy-report:
-    name: 5. Deploy dashboard (GitHub Pages)
+  build-dashboard:
+    name: 5a. Build dashboard
     needs: [plan, test, report]
     # runs only if you set the repository variable DEPLOY_PAGES=true, never on pull requests
     if: ${{ always() && needs.test.result != 'skipped' && vars.DEPLOY_PAGES == 'true' && github.event_name != 'pull_request' }}
@@ -249,10 +249,6 @@ jobs:
     permissions:
       contents: read
       pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -276,6 +272,22 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
+
+  deploy-report:
+    name: 5b. Deploy dashboard (GitHub Pages)
+    needs: build-dashboard
+    if: ${{ needs.build-dashboard.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Wait for the uploaded page to register
+        run: sleep 15
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
@@ -284,9 +296,9 @@ jobs:
   notify:
     name: 6. Notify (Activepieces email alert)
     needs: [plan, test, report]
-    # sends only when a test is broken or the pipeline itself failed. The 5-minute monitor never sends
-    # unless you add the repository variable NOTIFY_MONITOR=true (it would email every 5 minutes)
-    if: ${{ always() && needs.plan.result == 'success' && (needs.report.result == 'failure' || needs.test.result == 'failure') && (github.event.schedule != '3-58/5 * * * *' || vars.NOTIFY_MONITOR == 'true') }}
+    # sends an email after EVERY run (passed, flaky or failed). Cancelled runs send nothing.
+    # The 5-minute monitor is excluded (288 emails a day) unless you add the repository variable NOTIFY_MONITOR=true
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (github.event.schedule != '3-58/5 * * * *' || vars.NOTIFY_MONITOR == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -299,10 +311,13 @@ jobs:
         with:
           pattern: flaky-report-*
           path: reports
+        continue-on-error: true
       - name: Build notification payload
         env:
           SCOPE_NAME: ${{ needs.plan.outputs.scope_name }}
-        run: node scripts/dashboard.js notify reports > payload.json
+        run: |
+          mkdir -p reports
+          node scripts/dashboard.js notify reports > payload.json
       - name: Send to Activepieces
         env:
           AP_URL: ${{ secrets.ACTIVEPIECES_WEBHOOK_URL }}
