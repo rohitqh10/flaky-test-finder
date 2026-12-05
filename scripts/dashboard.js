@@ -122,8 +122,10 @@ if (mode === 'summary') {
   const runUrl = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : '';
   const dashboardUrl = owner ? `https://${owner}.github.io/${repoName}/` : '';
   const scope = env.SCOPE_NAME || '';
-  const subject = status === 'ERROR' ? `QA Sentinel: pipeline error, no results (${scope})`
-    : `QA Sentinel: ${broken.length} broken test(s), ${flaky.length} flaky (${scope})`;
+  const subject = status === 'ERROR' ? `\u274C QA Sentinel: pipeline error, no results (${scope})`
+    : status === 'PASSED' ? `\u2705 QA Sentinel: all ${totals.total - totals.skipped} tests passed (${scope})`
+    : status === 'FLAKY' ? `\u26A0\uFE0F QA Sentinel: ${flaky.length} flaky test(s), none broken (${scope})`
+    : `\u274C QA Sentinel: ${broken.length} broken test(s), ${flaky.length} flaky (${scope})`;
   const lines = [`Status: ${status}`, `Scope: ${scope}`, `Branch: ${env.GITHUB_REF_NAME || ''}  Commit: ${(env.GITHUB_SHA || '').slice(0, 7)}  Run #${env.GITHUB_RUN_NUMBER || ''}`,
     `Totals: ${totals.passed} passed, ${totals.flaky} flaky, ${totals.broken} broken, ${totals.skipped} skipped (of ${totals.total})`, ''];
   if (status === 'ERROR') lines.push('The tests could not run or no report was produced. Open the run log.', '');
