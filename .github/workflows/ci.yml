@@ -279,3 +279,38 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # =========================================================== 6. NOTIFY (Activepieces -> Gmail)
+  notify:
+    name: 6. Notify (Activepieces email alert)
+    needs: [plan, test, report]
+    # sends only when a test is broken or the pipeline itself failed. The 5-minute monitor never sends
+    # unless you add the repository variable NOTIFY_MONITOR=true (it would email every 5 minutes)
+    if: ${{ always() && needs.plan.result == 'success' && (needs.report.result == 'failure' || needs.test.result == 'failure') && (github.event.schedule != '3-58/5 * * * *' || vars.NOTIFY_MONITOR == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Download flaky reports
+        uses: actions/download-artifact@v5
+        with:
+          pattern: flaky-report-*
+          path: reports
+      - name: Build notification payload
+        env:
+          SCOPE_NAME: ${{ needs.plan.outputs.scope_name }}
+        run: node scripts/dashboard.js notify reports > payload.json
+      - name: Send to Activepieces
+        env:
+          AP_URL: ${{ secrets.ACTIVEPIECES_WEBHOOK_URL }}
+        run: |
+          if [ -z "$AP_URL" ]; then
+            echo "::warning title=Activepieces::Secret ACTIVEPIECES_WEBHOOK_URL is not set, so no email was sent"
+            exit 0
+          fi
+          curl -fsS --retry 3 --retry-delay 5 --max-time 40 -X POST \
+            -H 'Content-Type: application/json' --data @payload.json "$AP_URL"
+          echo "Alert sent to Activepieces"
