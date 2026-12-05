@@ -18,7 +18,7 @@ const SITES: Site[] = [
     pages: [
       { name: 'Home', path: '/' },
       { name: 'Product renew', path: '/quick-heal-product-renew' },
-      { name: 'Offline renewal', path: '/offline-renewal' },
+      { name: 'Offline Updates', path: '/quick-heal-antivirus-updates-download' },
       { name: 'Installer', path: '/installer' },
     ],
   },
