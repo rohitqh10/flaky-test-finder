@@ -5,6 +5,7 @@
  *   node scripts/dashboard.js gate     <reportsDir>            -> exit 1 if any test is BROKEN
  *   node scripts/dashboard.js html     <reportsDir> <siteDir>  -> index.html dashboard for GitHub Pages
  *   node scripts/dashboard.js annotate <flaky_report.md>       -> ::warning / ::error annotations
+ *   node scripts/dashboard.js notify   <reportsDir>            -> JSON payload for the Activepieces webhook (Gmail alert)
  * <reportsDir> holds one folder per website, each with a flaky_report.md
  */
 const fs = require('fs');
@@ -111,7 +112,85 @@ if (mode === 'summary') {
   fs.writeFileSync(path.join(arg2, 'data.json'), JSON.stringify(data, null, 2));
   fs.copyFileSync(path.join(__dirname, 'dashboard.template.html'), path.join(arg2, 'index.html'));
   console.log('Dashboard written to ' + arg2 + ' (index.html + data.json)');
+} else if (mode === 'notify') {
+  const sites = collect(arg1);
+  const pick = (v) => sites.flatMap((s) => s.rows.filter((r) => r.verdict === v).map((r) => ({ site: s.name, test: shortName(r.test) })));
+  const broken = pick('BROKEN'), flaky = pick('FLAKY');
+  const totals = { passed: sum(sites, 'passed'), flaky: sum(sites, 'flaky'), broken: sum(sites, 'broken'), skipped: sum(sites, 'skipped'), total: sum(sites, 'total') };
+  const status = !sites.length ? 'ERROR' : broken.length ? 'FAILED' : flaky.length ? 'FLAKY' : 'PASSED';
+  const [owner, repoName] = (env.GITHUB_REPOSITORY || '/').split('/');
+  const runUrl = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : '';
+  const dashboardUrl = owner ? `https://${owner}.github.io/${repoName}/` : '';
+  const scope = env.SCOPE_NAME || '';
+  const subject = status === 'ERROR' ? `QA Sentinel: pipeline error, no results (${scope})`
+    : `QA Sentinel: ${broken.length} broken test(s), ${flaky.length} flaky (${scope})`;
+  const lines = [`Status: ${status}`, `Scope: ${scope}`, `Branch: ${env.GITHUB_REF_NAME || ''}  Commit: ${(env.GITHUB_SHA || '').slice(0, 7)}  Run #${env.GITHUB_RUN_NUMBER || ''}`,
+    `Totals: ${totals.passed} passed, ${totals.flaky} flaky, ${totals.broken} broken, ${totals.skipped} skipped (of ${totals.total})`, ''];
+  if (status === 'ERROR') lines.push('The tests could not run or no report was produced. Open the run log.', '');
+  if (broken.length) lines.push('BROKEN (failed in both builds):', ...broken.map((b) => `  - [${b.site}] ${b.test}`), '');
+  if (flaky.length) lines.push('FLAKY (passed once, failed once):', ...flaky.map((b) => `  - [${b.site}] ${b.test}`), '');
+  lines.push(`Run: ${runUrl}`, `Dashboard: ${dashboardUrl}`);
+  const sitesData = sites.map((s) => ({
+    name: s.name, passed: s.passed, flaky: s.flaky, broken: s.broken, skipped: s.skipped, total: s.total,
+    problems: s.rows.filter((r) => r.verdict === 'BROKEN' || r.verdict === 'FLAKY').map((r) => ({ test: shortName(r.test), verdict: r.verdict })),
+  })).sort((a, b) => (b.broken - a.broken) || (b.flaky - a.flaky) || a.name.localeCompare(b.name));
+  // ---- email in the same look as the dashboard (inline styles + tables, so Gmail renders it) ----
+  const C = { bg: '#060f24', card: '#0e2048', hero: '#0f2658', tile: '#07142f', line: '#1d3466', fg: '#eaf0ff', mut: '#8da2cf', acc: '#ff6b1a', cy: '#22d3ee', good: '#2ee59d', warn: '#ffb020', bad: '#ff4d5e' };
+  const F = "font-family:'Segoe UI',Arial,Helvetica,sans-serif;";
+  const run = totals.total - totals.skipped;
+  const pct = run ? Math.round((100 * totals.passed) / run) : 0;
+  const st = status === 'PASSED' ? 'good' : status === 'FLAKY' ? 'warn' : 'bad';
+  const head = status === 'ERROR' ? 'Pipeline error: no results'
+    : broken.length ? `${broken.length} test${broken.length > 1 ? 's are' : ' is'} failing`
+    : flaky.length ? `${flaky.length} flaky test${flaky.length > 1 ? 's' : ''} under watch` : 'Every website is healthy';
+  const seg = (p, f, b, t) => {
+    const w = (n) => (t ? Math.round((100 * n) / t) : 0);
+    const cells = [[p, C.good], [f, C.warn], [b, C.bad]].filter(([n]) => n > 0 && w(n) > 0)
+      .map(([n, c]) => `<td width="${w(n)}%" height="8" bgcolor="${c}" style="background:${c};font-size:0;line-height:0">&nbsp;</td>`).join('');
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-radius:8px;overflow:hidden"><tr>${cells || `<td height="8" bgcolor="${C.line}" style="background:${C.line};font-size:0;line-height:0">&nbsp;</td>`}</tr></table>`;
+  };
+  const tile = (n, l, c) => `<td align="center" width="20%" style="padding:3px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="${C.tile}" style="background:${C.tile};border:1px solid ${C.line};border-radius:12px;padding:12px 2px;${F}"><div style="font-size:24px;font-weight:800;color:${c}">${n}</div><div style="font-size:11px;color:${C.mut}">${l}</div></td></tr></table></td>`;
+  const card = (s) => {
+    const k = s.broken ? 'bad' : s.flaky ? 'warn' : 'good';
+    const lab = { bad: 'Broken', warn: 'Flaky', good: 'Healthy' }[k];
+    const probs = s.problems.map((p) => `<tr><td style="padding:7px 0;border-top:1px solid ${C.line};font-size:13px;color:${C.fg};${F}">${esc(p.test)}</td><td align="right" style="padding:7px 0;border-top:1px solid ${C.line};font-size:11px;font-weight:700;color:${p.verdict === 'BROKEN' ? C.bad : C.warn};${F}">${p.verdict}</td></tr>`).join('');
+    return `<tr><td style="padding:6px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td bgcolor="${C.card}" style="background:${C.card};border:1px solid ${C.line};border-top:3px solid ${C[k]};border-radius:14px;padding:16px 18px;${F}">` +
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="font-size:16px;font-weight:700;color:${C.fg};${F}">${esc(s.name)}</td><td align="right"><span style="background:${C[k]};color:#04121f;font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;${F}">${lab}</span></td></tr></table>` +
+      `<div style="height:10px;line-height:10px">&nbsp;</div>${seg(s.passed, s.flaky, s.broken, s.total)}` +
+      `<div style="font-size:12px;color:${C.mut};padding-top:8px;${F}">${s.passed}/${s.total} passed &middot; ${s.flaky} flaky &middot; ${s.broken} broken</div>` +
+      (probs ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px">${probs}</table>` : '') +
+      `</td></tr></table></td></tr>`;
+  };
+  const btn = (href, text, solid) => `<td style="padding:0 8px 8px 0"><a href="${esc(href)}" style="display:inline-block;${F}font-size:14px;font-weight:700;text-decoration:none;border-radius:99px;padding:12px 22px;${solid ? `background:${C.acc};color:#ffffff;border:1px solid ${C.acc}` : `background:transparent;color:${C.cy};border:1px solid ${C.cy}`}">${text}</a></td>`;
+  const meta = [scope, `${env.GITHUB_REF_NAME || ''} @ ${(env.GITHUB_SHA || '').slice(0, 7)}`, env.GITHUB_RUN_NUMBER ? `run #${env.GITHUB_RUN_NUMBER}` : '', env.GITHUB_ACTOR ? `by ${env.GITHUB_ACTOR}` : ''].filter((x) => x.trim() && x.trim() !== '@').join(' &middot; ');
+  const bodyHtml = `<!doctype html><html><body style="margin:0;padding:0;background:${C.bg}" bgcolor="${C.bg}">` +
+    `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(subject)}</div>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.bg}" style="background:${C.bg}"><tr><td align="center" style="padding:24px 12px">` +
+    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px">` +
+    // header
+    `<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>` +
+    `<td width="48" valign="middle"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="${C.acc}" style="background:${C.acc};border-radius:12px;width:40px;height:40px;color:#ffffff;font-size:17px;font-weight:800;${F}">QA</td></tr></table></td>` +
+    `<td valign="middle" style="${F}"><div style="font-size:19px;font-weight:800;color:${C.fg}">Rohit QA Sentinel</div><div style="font-size:11px;letter-spacing:2px;color:${C.mut}">AUTOMATED WEBSITE QA</div></td>` +
+    `<td align="right" valign="middle"><span style="background:${C[st]};color:#04121f;font-size:12px;font-weight:800;padding:5px 14px;border-radius:99px;${F}">${status}</span></td></tr></table></td></tr>` +
+    // hero
+    `<tr><td bgcolor="${C.hero}" style="background:${C.hero};border:1px solid ${C.line};border-radius:18px;padding:24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>` +
+    `<td width="130" valign="middle" align="center" style="${F}"><div style="font-size:50px;font-weight:800;line-height:1;color:${C[st]}">${status === 'ERROR' ? '--' : pct + '%'}</div><div style="font-size:12px;color:${C.mut};padding-top:4px">pass rate</div></td>` +
+    `<td valign="middle" style="padding-left:18px;${F}"><div style="font-size:22px;font-weight:800;line-height:1.2;color:${C.fg}">${esc(head)}</div><div style="font-size:12px;color:${C.mut};padding-top:6px">${meta}</div></td></tr></table>` +
+    `<div style="height:16px;line-height:16px">&nbsp;</div>${seg(totals.passed, totals.flaky, totals.broken, totals.total)}</td></tr>` +
+    `<tr><td style="height:12px;line-height:12px">&nbsp;</td></tr>` +
+    // tiles
+    `<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${tile(totals.total, 'Tests', C.fg)}${tile(totals.passed, 'Passed', C.good)}${tile(totals.flaky, 'Flaky', C.warn)}${tile(totals.broken, 'Broken', C.bad)}${tile(totals.skipped, 'Skipped', C.mut)}</tr></table></td></tr>` +
+    (status === 'ERROR' ? `<tr><td style="padding:14px 4px;font-size:14px;color:${C.fg};${F}">The tests could not run or no report was produced. Open the run log on GitHub to see why.</td></tr>` : '') +
+    `<tr><td style="padding:18px 0 4px;font-size:11px;letter-spacing:2px;color:${C.cy};${F}">WEBSITES</td></tr>` +
+    sitesData.map(card).join('') +
+    // buttons
+    `<tr><td style="padding:16px 0 4px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${btn(runUrl, 'Open run on GitHub', true)}${btn(dashboardUrl, 'Open dashboard', false)}</tr></table></td></tr>` +
+    `<tr><td style="padding:14px 0 0;font-size:12px;color:${C.mut};${F}">Each test runs twice. Flaky = passed once, failed once. Broken = failed both times.<br>Sent by Rohit QA Sentinel via Activepieces &middot; ${new Date().toISOString().replace('T', ' ').slice(0, 16)} UTC</td></tr>` +
+    `</table></td></tr></table></body></html>`;
+  console.log(JSON.stringify({ status, subject, body: lines.join('\n'), bodyHtml, scope, repo: env.GITHUB_REPOSITORY || '', branch: env.GITHUB_REF_NAME || '',
+    commit: (env.GITHUB_SHA || '').slice(0, 7), runNumber: env.GITHUB_RUN_NUMBER || '', actor: env.GITHUB_ACTOR || '', event: env.GITHUB_EVENT_NAME || '',
+    runUrl, dashboardUrl, totals, broken, flaky, sites: sitesData }, null, 2));
 } else {
-  console.error('usage: dashboard.js summary|gate|html|annotate ...');
+  console.error('usage: dashboard.js summary|gate|html|annotate|notify ...');
   process.exit(2);
 }
